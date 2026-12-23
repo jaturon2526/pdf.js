@@ -308,7 +308,7 @@ function initCustomViewer(app) {
           });
         },
         GO_TO_PAGE: payload => {
-          const page = parseInt(payload?.page, 10);
+          const page = Number.parseInt(payload?.page, 10);
           if (page >= 1 && page <= app.pagesCount) {
             app.page = page;
             return { page };

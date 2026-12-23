@@ -391,7 +391,7 @@ class ToolsDrawerController {
         onClick: async () => {
           try {
             await this.#speech.speakCurrentPage({
-              rate: parseFloat(rateSelect.value),
+              rate: Number.parseFloat(rateSelect.value),
             });
             this.#toolbar.showToast("กำลังอ่านออกเสียงหน้าปัจจุบัน...", "info");
           } catch (err) {

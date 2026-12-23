@@ -76,7 +76,7 @@ function getInitialCustomConfig() {
       params.get("zoom") ||
       (isMobile ? "auto" : DEFAULT_CUSTOM_CONFIG.defaultZoomValue),
     sidebarViewOnLoad: params.has("sidebar")
-      ? parseInt(params.get("sidebar"), 10) || 0
+      ? Number.parseInt(params.get("sidebar"), 10) || 0
       : DEFAULT_CUSTOM_CONFIG.sidebarViewOnLoad,
     theme: params.get("theme") || DEFAULT_CUSTOM_CONFIG.theme,
     paperMode: params.get("paperMode") || "normal",

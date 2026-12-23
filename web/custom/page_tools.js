@@ -32,8 +32,8 @@ function parsePageRange(rangeStr, totalPages) {
     if (!match) {
       throw new Error(`รูปแบบช่วงหน้าไม่ถูกต้อง: "${part}" (ตัวอย่าง: 1-3, 5)`);
     }
-    const start = parseInt(match[1], 10);
-    const end = match[2] ? parseInt(match[2], 10) : start;
+    const start = Number.parseInt(match[1], 10);
+    const end = match[2] ? Number.parseInt(match[2], 10) : start;
     if (start < 1 || end < 1 || start > totalPages || end > totalPages) {
       throw new Error(`เลขหน้าต้องอยู่ระหว่าง 1 ถึง ${totalPages}`);
     }

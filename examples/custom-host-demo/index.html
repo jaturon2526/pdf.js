@@ -170,18 +170,18 @@ limitations under the License.
 
       <div class="section">
         <h2>1. เปิดไฟล์ PDF (ไม่ต้องมี Backend)</h2>
-        <input id="fileInput" type="file" accept="application/pdf" />
+        <input id="fileInput" type="file" accept="application/pdf" aria-label="เลือกไฟล์ PDF จากเครื่อง" />
         <button id="loadSampleBtn" type="button">โหลดไฟล์ตัวอย่าง PDF.js</button>
       </div>
 
       <div class="section">
         <h2>2. ธีมและ Branding</h2>
-        <select id="themeSelect">
+        <select id="themeSelect" aria-label="เลือกธีมสี">
           <option value="light">Light Theme</option>
           <option value="dark">Dark Theme</option>
           <option value="auto" selected>Auto (ตามระบบ)</option>
         </select>
-        <input id="brandInput" type="text" value="My PDF Viewer" placeholder="ชื่อแบรนด์บน Toolbar" />
+        <input id="brandInput" type="text" value="My PDF Viewer" placeholder="ชื่อแบรนด์บน Toolbar" aria-label="ชื่อแบรนด์บน Toolbar" />
         <div class="row">
           <label>สีหลัก <input id="accentInput" type="color" value="#2563eb" /></label>
           <button id="applyThemeBtn" type="button">ปรับธีม</button>
@@ -198,8 +198,8 @@ limitations under the License.
 
       <div class="section">
         <h2>4. Watermark (หน้าจอ + พิมพ์)</h2>
-        <input id="wmText" type="text" value="สำหรับใช้งานส่วนตัว" placeholder="ข้อความลายน้ำ (เว้นว่างเพื่อปิด)" />
-        <input id="wmSubtext" type="text" value="ตัวอย่าง Watermark" placeholder="ข้อความบรรทัดรอง" />
+        <input id="wmText" type="text" value="สำหรับใช้งานส่วนตัว" placeholder="ข้อความลายน้ำ (เว้นว่างเพื่อปิด)" aria-label="ข้อความลายน้ำ" />
+        <input id="wmSubtext" type="text" value="ตัวอย่าง Watermark" placeholder="ข้อความบรรทัดรอง" aria-label="ข้อความลายน้ำบรรทัดรอง" />
         <label><input id="wmTiled" type="checkbox" checked /> ทำซ้ำเต็มหน้า</label>
         <label><input id="wmTimestamp" type="checkbox" checked /> แสดงวัน-เวลา</label>
         <label><input id="wmPrint" type="checkbox" checked /> ติดไปตอนพิมพ์ด้วย</label>

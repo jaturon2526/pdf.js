@@ -218,7 +218,7 @@ class ReadingUxController {
 
   #restoreLastPage() {
     try {
-      const saved = parseInt(
+      const saved = Number.parseInt(
         localStorage.getItem(LAST_PAGE_STORAGE_PREFIX + this.#getDocKey()) ||
           "",
         10
