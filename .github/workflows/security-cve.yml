@@ -1,0 +1,94 @@
+name: Security & CVE Scan
+
+on:
+  push:
+    branches:
+      - master
+      - custom/main
+  pull_request:
+    branches:
+      - master
+      - custom/main
+  schedule:
+    # Run every Monday at 02:00 UTC (09:00 Bangkok)
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  trivy-cve-scan:
+    name: Trivy CVE & Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy vulnerability & secret scanner (SARIF)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH,MEDIUM
+          skip-dirs: external,test,l10n
+          format: sarif
+          output: trivy-results.sarif
+
+      - name: Upload Trivy results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always()
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-cve-scan
+
+      - name: Print Trivy table summary
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH,MEDIUM
+          skip-dirs: external,test,l10n
+          format: table
+
+  npm-audit:
+    name: npm Audit CVE Report
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run npm audit and write summary
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+            const v = r.metadata?.vulnerabilities || {};
+            const lines = [
+              "## npm Audit CVE Summary",
+              "",
+              "| Severity | Count |",
+              "| --- | ---: |",
+              `| Critical | ${v.critical || 0} |`,
+              `| High | ${v.high || 0} |`,
+              `| Moderate | ${v.moderate || 0} |`,
+              `| Low | ${v.low || 0} |`,
+              `| **Total** | **${v.total || 0}** |`,
+              "",
+              "> Note: Production PDF.js viewer bundle (`build/generic/`) has zero runtime npm dependencies; packages listed in `package.json` are `devDependencies`.",
+            ];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
