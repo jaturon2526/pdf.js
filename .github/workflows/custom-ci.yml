@@ -1,0 +1,58 @@
+name: Custom Viewer CI
+
+on:
+  push:
+    branches:
+      - custom/main
+  pull_request:
+    branches:
+      - custom/main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    name: Build & Verify Custom Viewer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run lint checks
+        run: npx gulp lint
+
+      - name: Build generic viewer bundle
+        run: npx gulp generic
+
+      - name: Build minified library bundle
+        run: npx gulp minified
+
+      - name: Smoke-check custom modules in built bundle
+        run: |
+          grep -q "pdfjs-custom-viewer" build/generic/web/viewer.mjs
+          grep -q "customToolsDrawer" build/generic/web/viewer.mjs
+          grep -q "custom-watermark-layer" build/generic/web/viewer.css
+          grep -q "custom-tools-drawer" build/generic/web/viewer.css
+          echo "All custom viewer bundles verified successfully."
+
+      - name: Upload deployable generic viewer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: custom-pdfjs-viewer
+          path: |
+            build/generic/
+            examples/custom-host-demo/
+          retention-days: 14
