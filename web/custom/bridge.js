@@ -16,13 +16,13 @@
 const PROTOCOL_SOURCE = "pdfjs-custom-viewer";
 
 class IframeBridge {
-  #allowedOrigin = "*";
+  #allowedOrigin;
 
-  #targetOrigin = "*";
+  #targetOrigin;
 
-  #handlers = null;
+  #handlers;
 
-  #boundOnMessage = null;
+  #boundOnMessage;
 
   constructor({ allowedOrigin = "*", handlers = {} } = {}) {
     this.#allowedOrigin = allowedOrigin || "*";
