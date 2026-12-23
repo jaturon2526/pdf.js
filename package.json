@@ -50,7 +50,7 @@
     "svglint": "^4.2.1",
     "terser-webpack-plugin": "^5.6.1",
     "tsc-alias": "^1.9.12",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vinyl": "^3.0.1",
     "vitest": "^5.1.2",
     "webpack": "^5.114.1"
