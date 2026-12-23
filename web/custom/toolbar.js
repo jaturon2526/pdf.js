@@ -1,0 +1,216 @@
+/* Copyright 2026 Mozilla Foundation
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+const TOOLBAR_ELEMENT_MAP = Object.freeze({
+  sidebar: ["viewsManagerToggleButton"],
+  find: ["viewFindButton"],
+  openFile: ["secondaryOpenFile"],
+  download: ["downloadButton", "secondaryDownload"],
+  print: ["printButton", "secondaryPrint"],
+  presentationMode: ["presentationMode"],
+  secondaryToolbar: ["secondaryToolbarToggleButton"],
+  editorComment: ["editorCommentButton"],
+  editorSignature: ["editorSignatureButton"],
+  editorHighlight: ["editorHighlightButton"],
+  editorFreeText: ["editorFreeTextButton"],
+  editorInk: ["editorInkButton"],
+  editorStamp: ["editorStampButton"],
+});
+
+function createSaveSvgIcon() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+
+  const path1 = document.createElementNS(svgNS, "path");
+  path1.setAttribute(
+    "d",
+    "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
+  );
+  const poly1 = document.createElementNS(svgNS, "polyline");
+  poly1.setAttribute("points", "17 21 17 13 7 13 7 21");
+  const poly2 = document.createElementNS(svgNS, "polyline");
+  poly2.setAttribute("points", "7 3 7 8 15 8");
+
+  svg.append(path1, poly1, poly2);
+  return svg;
+}
+
+class ToolbarController {
+  #onSaveClick = null;
+
+  #saveButton = null;
+
+  #brandBadge = null;
+
+  #toastEl = null;
+
+  #toastTimer = null;
+
+  constructor({ onSaveClick } = {}) {
+    this.#onSaveClick = onSaveClick;
+    this.#injectCustomSaveButton();
+    this.#injectToastContainer();
+  }
+
+  applyTheme({ theme, accentColor, brandTitle } = {}) {
+    const root = document.documentElement;
+    if (theme === "light" || theme === "dark" || theme === "auto") {
+      root.dataset.customTheme = theme;
+    }
+    if (accentColor && typeof accentColor === "string") {
+      root.style.setProperty("--custom-accent-color", accentColor);
+    }
+    if (typeof brandTitle === "string") {
+      this.#setBrandTitle(brandTitle);
+    }
+  }
+
+  applyToolbarConfig(toolbarConfig = {}) {
+    for (const [key, ids] of Object.entries(TOOLBAR_ELEMENT_MAP)) {
+      if (typeof toolbarConfig[key] !== "boolean") {
+        continue;
+      }
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.toggle("custom-toolbar-hidden", !toolbarConfig[key]);
+        }
+      }
+    }
+
+    if (typeof toolbarConfig.showCustomSave === "boolean" && this.#saveButton) {
+      this.#saveButton.hidden = !toolbarConfig.showCustomSave;
+    }
+
+    if (typeof toolbarConfig.saveLabel === "string" && this.#saveButton) {
+      const labelEl = this.#saveButton.querySelector(
+        ".custom-save-button-label"
+      );
+      if (labelEl) {
+        labelEl.textContent = toolbarConfig.saveLabel;
+      }
+    }
+  }
+
+  setDirtyState(isDirty) {
+    if (!this.#saveButton) {
+      return;
+    }
+    this.#saveButton.classList.toggle("is-dirty", Boolean(isDirty));
+  }
+
+  setSavingState(isSaving) {
+    if (!this.#saveButton) {
+      return;
+    }
+    this.#saveButton.disabled = Boolean(isSaving);
+    this.#saveButton.classList.toggle("is-saving", Boolean(isSaving));
+  }
+
+  showToast(message, type = "info") {
+    if (!this.#toastEl || !message) {
+      return;
+    }
+    this.#toastEl.textContent = message;
+    this.#toastEl.dataset.type = type;
+    this.#toastEl.classList.add("is-visible");
+
+    if (this.#toastTimer) {
+      clearTimeout(this.#toastTimer);
+    }
+    this.#toastTimer = setTimeout(() => {
+      this.#toastEl?.classList.remove("is-visible");
+    }, 2800);
+  }
+
+  #setBrandTitle(title) {
+    const trimmed = title.trim();
+    if (!trimmed) {
+      this.#brandBadge?.remove();
+      this.#brandBadge = null;
+      return;
+    }
+
+    if (!this.#brandBadge) {
+      const leftToolbar = document.getElementById("toolbarViewerLeft");
+      if (!leftToolbar) {
+        return;
+      }
+      this.#brandBadge = document.createElement("span");
+      this.#brandBadge.id = "customBrandBadge";
+      this.#brandBadge.className = "custom-brand-badge";
+      leftToolbar.prepend(this.#brandBadge);
+    }
+    this.#brandBadge.textContent = trimmed;
+  }
+
+  #injectCustomSaveButton() {
+    const rightToolbar = document.getElementById("toolbarViewerRight");
+    if (!rightToolbar || document.getElementById("customSaveButton")) {
+      return;
+    }
+
+    const button = document.createElement("button");
+    button.id = "customSaveButton";
+    button.type = "button";
+    button.className = "toolbarButton custom-save-button";
+    button.title = "บันทึกเอกสารพร้อมคำอธิบายประกอบ/ลายเซ็น (ทำงานบนเบราว์เซอร์)";
+
+    const icon = createSaveSvgIcon();
+    const label = document.createElement("span");
+    label.className = "custom-save-button-label";
+    label.textContent = "บันทึกเอกสาร";
+
+    button.append(icon, label);
+    button.addEventListener("click", () => {
+      this.#onSaveClick?.();
+    });
+
+    const printOrDownload =
+      document.getElementById("printButton") ||
+      document.getElementById("downloadButton");
+    if (printOrDownload && printOrDownload.parentElement === rightToolbar) {
+      printOrDownload.before(button);
+    } else {
+      rightToolbar.prepend(button);
+    }
+    this.#saveButton = button;
+  }
+
+  #injectToastContainer() {
+    if (document.getElementById("customViewerToast")) {
+      this.#toastEl = document.getElementById("customViewerToast");
+      return;
+    }
+    const toast = document.createElement("div");
+    toast.id = "customViewerToast";
+    toast.className = "custom-viewer-toast";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.append(toast);
+    this.#toastEl = toast;
+  }
+}
+
+export { ToolbarController };

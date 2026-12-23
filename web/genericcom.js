@@ -19,6 +19,7 @@ import { BasePreferences } from "./preferences.js";
 import { createPromiseCapability } from "pdfjs-lib";
 import { GenericL10n } from "./genericl10n.js";
 import { GenericScripting } from "./generic_scripting.js";
+import { initCustomViewer } from "./custom/index.js";
 import { SignatureStorage } from "./generic_signature_storage.js";
 
 if (typeof PDFJSDev !== "undefined" && !PDFJSDev.test("GENERIC")) {
@@ -27,7 +28,11 @@ if (typeof PDFJSDev !== "undefined" && !PDFJSDev.test("GENERIC")) {
   );
 }
 
-function initCom(app) {}
+function initCom(app) {
+  if (typeof PDFJSDev === "undefined" || !PDFJSDev.test("TESTING")) {
+    initCustomViewer(app);
+  }
+}
 
 class Preferences extends BasePreferences {
   async _writeToStorage(prefObj) {

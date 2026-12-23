@@ -1,0 +1,401 @@
+/* Copyright 2026 Mozilla Foundation
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import {
+  AnnotationTracker,
+  downloadPdfBytes,
+  exportDocumentData,
+  switchEditorMode,
+} from "./annotations.js";
+import {
+  applyPreInitOptions,
+  applyRuntimeViewerConfig,
+  getInitialCustomConfig,
+} from "./config.js";
+import {
+  exportCurrentPageImage,
+  exportFlattenedPdf,
+  extractDocumentText,
+} from "./export_tools.js";
+import { extractPagesByRange, openPageOrganizer } from "./page_tools.js";
+import { IframeBridge } from "./bridge.js";
+import { insertStampIntoPage } from "./stamps.js";
+import { PermissionsController } from "./permissions.js";
+import { ReadingUxController } from "./reading_ux.js";
+import { ToolbarController } from "./toolbar.js";
+import { ToolsDrawerController } from "./tools_drawer.js";
+import { WatermarkManager } from "./watermark.js";
+
+const BLOCKED_MESSAGES_TH = Object.freeze({
+  download: "เอกสารนี้ไม่อนุญาตให้ดาวน์โหลด",
+  print: "เอกสารนี้ไม่อนุญาตให้พิมพ์",
+  copy: "เอกสารนี้ไม่อนุญาตให้คัดลอกข้อความ",
+});
+
+function initCustomViewer(app) {
+  if (
+    !app ||
+    app._customViewerInitialized ||
+    typeof window === "undefined" ||
+    typeof document === "undefined"
+  ) {
+    return;
+  }
+  app._customViewerInitialized = true;
+
+  const initialConfig = getInitialCustomConfig();
+  applyPreInitOptions(initialConfig);
+
+  let saveMode = initialConfig.saveMode;
+
+  app.initializedPromise.then(() => {
+    let bridge = null;
+
+    const toolbar = new ToolbarController({
+      onSaveClick: async () => {
+        await handleSaveRequest();
+      },
+    });
+
+    const permissions = new PermissionsController(app, {
+      onBlocked: action => {
+        const msg = BLOCKED_MESSAGES_TH[action] || "การดำเนินการนี้ถูกจำกัดสิทธิ์";
+        toolbar.showToast(msg, "warning");
+        bridge?.postToHost("PERMISSION_BLOCKED", { action, message: msg });
+      },
+    });
+
+    const watermark = new WatermarkManager(app);
+
+    const readingUx = new ReadingUxController(app, {
+      toolbar,
+      onBookmarksChange: bookmarks => {
+        bridge?.postToHost("BOOKMARKS_CHANGED", { bookmarks });
+      },
+    });
+
+    const toolsDrawer = new ToolsDrawerController({
+      app,
+      toolbar,
+      readingUx,
+      watermark,
+      permissions,
+    });
+
+    const annotations = new AnnotationTracker(app, {
+      onChange: detail => {
+        toolbar.setDirtyState(detail.isDirty);
+        bridge?.postToHost("ANNOTATION_CHANGED", detail);
+      },
+    });
+
+    async function handleSaveRequest({ triggerDownload, notifyHost } = {}) {
+      if (!app.pdfDocument) {
+        toolbar.showToast("ยังไม่มีเอกสาร PDF ที่เปิดอยู่", "warning");
+        return null;
+      }
+
+      toolbar.setSavingState(true);
+      try {
+        const { data, filename, annotationCount } =
+          await exportDocumentData(app);
+        annotations.markSaved();
+        toolbar.setDirtyState(false);
+
+        const isEmbedded = Boolean(bridge?.isEmbedded);
+        const shouldNotifyHost =
+          notifyHost ??
+          (isEmbedded &&
+            (saveMode === "host" ||
+              saveMode === "both" ||
+              saveMode === "auto"));
+        const shouldDownload =
+          triggerDownload ??
+          (saveMode === "download" ||
+            saveMode === "both" ||
+            (!isEmbedded && saveMode === "auto"));
+
+        if (shouldDownload) {
+          if (permissions.state.allowDownload) {
+            downloadPdfBytes(data, filename);
+          } else {
+            toolbar.showToast(BLOCKED_MESSAGES_TH.download, "warning");
+          }
+        }
+
+        if (shouldNotifyHost && bridge) {
+          // Clone buffer so Transferable won't detach the local download copy.
+          const copy = new Uint8Array(data);
+          bridge.postToHost(
+            "SAVED_DATA",
+            {
+              filename,
+              byteLength: copy.byteLength,
+              annotationCount,
+              data: copy.buffer,
+            },
+            [copy.buffer]
+          );
+        }
+
+        toolbar.showToast(
+          shouldDownload
+            ? `บันทึกไฟล์ "${filename}" เรียบร้อยแล้ว`
+            : `ส่งข้อมูลไฟล์ "${filename}" กลับหน้าหลักเรียบร้อยแล้ว`,
+          "success"
+        );
+
+        return {
+          filename,
+          byteLength: data.byteLength,
+          annotationCount,
+        };
+      } catch (err) {
+        console.error("CustomViewer: Save failed:", err);
+        toolbar.showToast("ไม่สามารถบันทึกเอกสารได้", "error");
+        throw err;
+      } finally {
+        toolbar.setSavingState(false);
+      }
+    }
+
+    async function applyConfig(cfg = {}) {
+      if (cfg.saveMode) {
+        saveMode = cfg.saveMode;
+      }
+      toolbar.applyTheme({
+        theme: cfg.theme,
+        accentColor: cfg.accentColor,
+        brandTitle: cfg.brandTitle,
+      });
+      if (cfg.paperMode) {
+        readingUx.setPaperMode(cfg.paperMode);
+      }
+      if (cfg.presetMode) {
+        readingUx.setPresetMode(cfg.presetMode);
+      }
+      if (cfg.toolbar) {
+        toolbar.applyToolbarConfig(cfg.toolbar);
+      }
+      if (cfg.permissions) {
+        permissions.apply(cfg.permissions);
+      }
+      if ("watermark" in cfg) {
+        watermark.setWatermark(cfg.watermark);
+      }
+      await applyRuntimeViewerConfig(app, cfg);
+    }
+
+    bridge = new IframeBridge({
+      allowedOrigin: initialConfig.parentOrigin,
+      handlers: {
+        INIT_CONFIG: async payload => {
+          await applyConfig(payload);
+          return { applied: true };
+        },
+        LOAD_PDF: async payload => {
+          if (!payload) {
+            throw new Error("LOAD_PDF requires url or data");
+          }
+          if (payload.data) {
+            const bytes =
+              payload.data instanceof Uint8Array
+                ? payload.data
+                : new Uint8Array(payload.data);
+            await app.open({
+              data: bytes,
+              url: payload.filename || "document.pdf",
+              password: payload.password,
+            });
+            if (payload.filename) {
+              app.setTitleUsingUrl(payload.filename);
+            }
+          } else if (payload.url) {
+            await app.open({
+              url: payload.url,
+              httpHeaders: payload.httpHeaders,
+              withCredentials: payload.withCredentials,
+              password: payload.password,
+            });
+          } else {
+            throw new Error("LOAD_PDF requires url or data");
+          }
+          return { loaded: true };
+        },
+        SET_PERMISSIONS: payload => {
+          permissions.apply(payload);
+          return permissions.state;
+        },
+        SET_WATERMARK: payload => {
+          watermark.setWatermark(payload);
+          return { active: Boolean(payload?.text) };
+        },
+        SET_THEME: payload => {
+          toolbar.applyTheme(payload);
+          return { applied: true };
+        },
+        SET_PAPER_MODE: payload => ({
+          paperMode: readingUx.setPaperMode(payload?.mode),
+        }),
+        SET_PRESET_MODE: payload => ({
+          ok: readingUx.setPresetMode(payload?.mode),
+          presetMode: readingUx.presetMode,
+        }),
+        SET_TOOLBAR: payload => {
+          toolbar.applyToolbarConfig(payload);
+          return { applied: true };
+        },
+        TOGGLE_TOOLS_DRAWER: payload => {
+          toolsDrawer.toggle(payload?.open);
+          return { ok: true };
+        },
+        SET_EDITOR_MODE: payload => {
+          const ok = switchEditorMode(app, payload?.mode);
+          return { ok, mode: payload?.mode || "none" };
+        },
+        ADD_PRESET_STAMP: async payload => insertStampIntoPage(app, payload),
+        OPEN_PAGE_ORGANIZER: () => ({ opened: openPageOrganizer(app) }),
+        EXTRACT_PAGES: async payload => {
+          if (!permissions.state.allowDownload && payload?.download !== false) {
+            throw new Error(BLOCKED_MESSAGES_TH.download);
+          }
+          const res = await extractPagesByRange(app, payload?.range, {
+            download: payload?.download !== false,
+          });
+          return { filename: res.filename, pages: res.pages };
+        },
+        EXPORT_PAGE_IMAGE: async payload => {
+          if (!permissions.state.allowDownload) {
+            throw new Error(BLOCKED_MESSAGES_TH.download);
+          }
+          return exportCurrentPageImage(app, {
+            format: payload?.format || "png",
+            scale: payload?.scale || 2,
+            watermark:
+              payload?.includeWatermark === false ? null : watermark.options,
+          });
+        },
+        EXPORT_FLATTENED_PDF: async payload => {
+          if (!permissions.state.allowDownload && payload?.download !== false) {
+            throw new Error(BLOCKED_MESSAGES_TH.download);
+          }
+          const res = await exportFlattenedPdf(app, {
+            watermark:
+              payload?.includeWatermark === false ? null : watermark.options,
+            addPageNumber: Boolean(payload?.addPageNumber),
+            download: payload?.download !== false,
+          });
+          return { filename: res.filename, totalPages: res.totalPages };
+        },
+        EXTRACT_TEXT: async payload => {
+          if (!permissions.state.allowCopy) {
+            throw new Error(BLOCKED_MESSAGES_TH.copy);
+          }
+          return extractDocumentText(app, {
+            scope: payload?.scope || "current",
+          });
+        },
+        GO_TO_PAGE: payload => {
+          const page = parseInt(payload?.page, 10);
+          if (page >= 1 && page <= app.pagesCount) {
+            app.page = page;
+            return { page };
+          }
+          return { page: app.page };
+        },
+        SET_ZOOM: payload => {
+          if (payload?.value && app.pdfViewer) {
+            app.pdfViewer.currentScaleValue = String(payload.value);
+          }
+          return { scale: app.pdfViewer?.currentScaleValue };
+        },
+        REQUEST_SAVE: async payload =>
+          handleSaveRequest({
+            triggerDownload: payload?.triggerDownload,
+            notifyHost: payload?.notifyHost ?? true,
+          }),
+      },
+    });
+
+    // Apply initial config from defaults + URL query parameters.
+    toolbar.applyTheme({
+      theme: initialConfig.theme,
+      accentColor: initialConfig.accentColor,
+      brandTitle: initialConfig.brandTitle,
+    });
+    readingUx.setPaperMode(initialConfig.paperMode);
+    if (initialConfig.presetMode && initialConfig.presetMode !== "full") {
+      readingUx.setPresetMode(initialConfig.presetMode);
+    }
+    toolbar.applyToolbarConfig(initialConfig.toolbar);
+    permissions.apply(initialConfig.permissions);
+    if (initialConfig.watermark) {
+      watermark.setWatermark(initialConfig.watermark);
+    }
+
+    // Forward key PDF.js viewer events to Host App.
+    app.eventBus.on("documentloaded", () => {
+      bridge.postToHost("DOCUMENT_LOADED", {
+        numPages: app.pagesCount,
+        filename: app._docFilename || "",
+      });
+    });
+
+    app.eventBus.on("pagechanging", evt => {
+      bridge.postToHost("PAGE_CHANGED", {
+        pageNumber: evt.pageNumber,
+        numPages: app.pagesCount,
+      });
+    });
+
+    app.eventBus.on("scalechanging", evt => {
+      bridge.postToHost("SCALE_CHANGED", {
+        scale: evt.scale,
+        presetValue: evt.presetValue || null,
+      });
+    });
+
+    // Expose a clean global handle for debugging or same-origin host access.
+    window.PDFViewerCustom = {
+      applyConfig,
+      setPermissions: p => permissions.apply(p),
+      setWatermark: w => watermark.setWatermark(w),
+      setTheme: t => toolbar.applyTheme(t),
+      setPaperMode: m => readingUx.setPaperMode(m),
+      setPresetMode: m => readingUx.setPresetMode(m),
+      setToolbar: c => toolbar.applyToolbarConfig(c),
+      toggleToolsDrawer: open => toolsDrawer.toggle(open),
+      setEditorMode: mode => switchEditorMode(app, mode),
+      addStamp: opts => insertStampIntoPage(app, opts),
+      openPageOrganizer: () => openPageOrganizer(app),
+      extractPages: (range, opts) => extractPagesByRange(app, range, opts),
+      exportPageImage: opts =>
+        exportCurrentPageImage(app, { watermark: watermark.options, ...opts }),
+      exportFlattenedPdf: opts =>
+        exportFlattenedPdf(app, { watermark: watermark.options, ...opts }),
+      extractText: opts => extractDocumentText(app, opts),
+      saveDocument: opts => handleSaveRequest(opts),
+    };
+
+    bridge.postToHost("PDFJS_READY", {
+      locale: initialConfig.locale,
+      theme: initialConfig.theme,
+      paperMode: readingUx.paperMode,
+      permissions: permissions.state,
+    });
+  });
+}
+
+export { initCustomViewer };

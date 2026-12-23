@@ -1,0 +1,170 @@
+<!doctype html>
+<!--
+Copyright 2026 Mozilla Foundation
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>เปรียบเทียบเอกสาร PDF 2 ฝั่ง (Side-by-Side Compare)</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        font-family: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+        background: #0f172a;
+        color: #f8fafc;
+      }
+
+      .top-bar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 10px 14px;
+        background: #1e293b;
+        border-bottom: 1px solid #334155;
+      }
+
+      .top-bar h1 {
+        margin: 0;
+        font-size: 15px;
+        margin-inline-end: auto;
+      }
+
+      .file-picker {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: #0f172a;
+        border: 1px solid #334155;
+      }
+
+      .file-picker input {
+        font-size: 11.5px;
+        max-width: 170px;
+      }
+
+      .sync-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        cursor: pointer;
+      }
+
+      .back-link {
+        color: #93c5fd;
+        text-decoration: none;
+        font-size: 12.5px;
+      }
+
+      .split-view {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        background: #334155;
+      }
+
+      iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #fff;
+      }
+
+      @media (width <= 860px) {
+        .split-view {
+          grid-template-columns: 1fr;
+          grid-template-rows: 1fr 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top-bar">
+      <h1>เปรียบเทียบ PDF 2 ฝั่ง (Side-by-Side)</h1>
+      <label class="file-picker"> ซ้าย: <input id="leftFile" type="file" accept="application/pdf" /> </label>
+      <label class="file-picker"> ขวา: <input id="rightFile" type="file" accept="application/pdf" /> </label>
+      <label class="sync-label"> <input id="syncToggle" type="checkbox" checked /> ซิงค์เลขหน้าและซูม </label>
+      <a class="back-link" href="./index.html">← กลับหน้า Host Demo</a>
+    </header>
+
+    <main class="split-view">
+      <iframe id="leftFrame" title="PDF ฝั่งซ้าย" src="../../web/viewer.html?lang=th&amp;brand=ฝั่งซ้าย&amp;preset=reader"></iframe>
+      <iframe id="rightFrame" title="PDF ฝั่งขวา" src="../../web/viewer.html?lang=th&amp;brand=ฝั่งขวา&amp;preset=reader"></iframe>
+    </main>
+
+    <script type="module">
+      import { PDFViewerClient } from "./pdf-viewer-client.js";
+
+      const left = new PDFViewerClient(document.getElementById("leftFrame"));
+      const right = new PDFViewerClient(document.getElementById("rightFrame"));
+      const syncToggle = document.getElementById("syncToggle");
+
+      let syncing = false;
+      function withSyncLock(fn) {
+        if (syncing || !syncToggle.checked) {
+          return;
+        }
+        syncing = true;
+        Promise.resolve(fn()).finally(() => {
+          setTimeout(() => {
+            syncing = false;
+          }, 120);
+        });
+      }
+
+      left.on("pagechange", ({ pageNumber }) => {
+        withSyncLock(() => right.goToPage(pageNumber));
+      });
+      right.on("pagechange", ({ pageNumber }) => {
+        withSyncLock(() => left.goToPage(pageNumber));
+      });
+
+      left.on("scalechange", ({ scale, presetValue }) => {
+        withSyncLock(() => right.setZoom(presetValue || String(scale)));
+      });
+      right.on("scalechange", ({ scale, presetValue }) => {
+        withSyncLock(() => left.setZoom(presetValue || String(scale)));
+      });
+
+      document.getElementById("leftFile").addEventListener("change", evt => {
+        const file = evt.target.files?.[0];
+        if (file) {
+          left.loadFile(file);
+        }
+      });
+
+      document.getElementById("rightFile").addEventListener("change", evt => {
+        const file = evt.target.files?.[0];
+        if (file) {
+          right.loadFile(file);
+        }
+      });
+    </script>
+  </body>
+</html>
