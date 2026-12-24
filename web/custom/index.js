@@ -169,6 +169,7 @@ function initCustomViewer(app) {
         toolbar.setDocumentOpenState(true);
       } catch (err) {
         console.error("CustomViewer: Failed to open local file:", err);
+        toolbar.setDocumentOpenState(Boolean(app.pdfDocument));
         toolbar.showToast(
           `ไม่สามารถเปิดไฟล์ "${filename}" ได้: ${err?.message || "ข้อผิดพลาด"}`,
           "error"

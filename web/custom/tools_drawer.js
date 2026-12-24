@@ -210,9 +210,11 @@ class ToolsDrawerController {
     btn.append(createToolsSvgIcon(), label);
     btn.addEventListener("click", () => this.toggle());
 
-    const saveBtn = document.getElementById("customSaveButton");
-    if (saveBtn && saveBtn.parentElement === rightToolbar) {
-      saveBtn.before(btn);
+    const anchor =
+      document.getElementById("customOpenFileButton") ||
+      document.getElementById("customSaveButton");
+    if (anchor && anchor.parentElement === rightToolbar) {
+      anchor.before(btn);
     } else {
       rightToolbar.prepend(btn);
     }
