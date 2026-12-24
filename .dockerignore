@@ -1,0 +1,14 @@
+.git
+.github
+.scannerwork
+.vscode
+.DS_Store
+node_modules
+build
+test
+docs
+!docs/templates/layout.js
+extensions
+docker-compose*.yml
+*.log
+*.md

@@ -94,6 +94,22 @@ docker compose -f docker-compose.sonar.yml up -d sonarqube
 SONAR_TOKEN=squ_your_token docker compose -f docker-compose.sonar.yml --profile scan run --rm sonar-scanner
 ```
 
+### Production Deploy ด้วย Docker & Docker Compose
+- ไฟล์ที่เกี่ยวข้อง: `Dockerfile` (multi-stage: `node:24-alpine` → `nginxinc/nginx-unprivileged:1.27-alpine` non-root), `docker/nginx.conf`, `docker-compose.yml`, `.dockerignore`
+```bash
+# Build และรัน production viewer (ค่าเริ่มต้นพอร์ต 8080, เปลี่ยนได้ด้วย PDF_VIEWER_PORT)
+docker compose up -d --build
+
+# URLs ที่เปิดใช้งานได้ทันที:
+# - Viewer:     http://localhost:8080/        (redirect ไป /web/viewer.html)
+# - Host Demo:  http://localhost:8080/demo    (redirect ไป /examples/custom-host-demo/index.html)
+# - Compare:    http://localhost:8080/compare (redirect ไป /examples/custom-host-demo/compare.html)
+# - Health:     http://localhost:8080/healthz
+
+# หยุดและลบ container
+docker compose down
+```
+
 ---
 
 ## 5. ข้อปฏิบัติบังคับ: การติดตามผลสแกนและแก้ไขปัญหา (Scan Follow-Up Policy)

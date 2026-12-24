@@ -56,3 +56,37 @@ jobs:
             build/generic/
             examples/custom-host-demo/
           retention-days: 14
+
+  docker-build-and-smoke:
+    name: Docker Build & Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate docker-compose.yml
+        run: docker compose config -q
+
+      - name: Build and start container via Docker Compose
+        run: docker compose up -d --build
+
+      - name: Smoke-test HTTP endpoints and MIME types
+        run: |
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:8080/healthz | grep -q "ok"; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/healthz | grep -q "ok"
+          curl -fsS http://127.0.0.1:8080/web/viewer.html | grep -q "viewer.mjs"
+          curl -fsSI http://127.0.0.1:8080/build/pdf.mjs | grep -iq "text/javascript"
+          curl -fsS http://127.0.0.1:8080/examples/custom-host-demo/index.html | grep -q "PDFViewerClient"
+          curl -fsS http://127.0.0.1:8080/examples/custom-host-demo/compare.html | grep -q "Side-by-Side"
+          echo "Docker container smoke-test passed."
+
+      - name: Tear down container
+        if: always()
+        run: docker compose down -v
