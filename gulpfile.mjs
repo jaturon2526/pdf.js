@@ -79,6 +79,7 @@ const MOZCENTRAL_L10N_DIR = MOZCENTRAL_DIR + "browser/locales/en-US/pdfviewer/";
 const CHROMIUM_DIR = BUILD_DIR + "chromium/";
 const COMMON_WEB_FILES = [
   "web/images/*.{png,svg,gif}",
+  "web/custom/fonts/*.woff2",
   "web/debugger.{css,mjs}",
 ];
 

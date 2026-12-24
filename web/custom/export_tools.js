@@ -77,7 +77,7 @@ function drawWatermarkOnCanvas(ctx, width, height, watermarkOpts) {
       const size =
         i === 0 ? fontSize : Math.max(12, Math.round(fontSize * 0.62));
       const weight = i === 0 ? "600" : "400";
-      ctx.font = `${weight} ${size}px "Sarabun", "Noto Sans Thai", system-ui, sans-serif`;
+      ctx.font = `${weight} ${size}px "Kanit", system-ui, sans-serif`;
       ctx.fillText(lines[i], 0, startY + i * lineGap);
     }
     ctx.restore();
@@ -102,7 +102,7 @@ function drawPageNumberFooter(ctx, width, height, pageNum, totalPages) {
   const fontSize = Math.round(11 * scaleFactor);
   ctx.save();
   ctx.fillStyle = "rgb(55 65 81 / 0.85)";
-  ctx.font = `500 ${fontSize}px "Sarabun", "Noto Sans Thai", system-ui, sans-serif`;
+  ctx.font = `500 ${fontSize}px "Kanit", system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   ctx.fillText(

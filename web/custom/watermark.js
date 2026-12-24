@@ -69,7 +69,7 @@ function buildWatermarkSvgDataUrl(opts) {
           : Math.max(12, Math.round(baseFontSize * 0.62));
       const weight = index === 0 ? "600" : "400";
       const y = startY + index * lineGap;
-      return `<text x="${cx}" y="${y}" text-anchor="middle" dominant-baseline="middle" fill="${escapeXml(opts.color)}" font-family="Sarabun, Noto Sans Thai, system-ui, sans-serif" font-size="${size}" font-weight="${weight}">${escapeXml(line)}</text>`;
+      return `<text x="${cx}" y="${y}" text-anchor="middle" dominant-baseline="middle" fill="${escapeXml(opts.color)}" font-family="Kanit, system-ui, sans-serif" font-size="${size}" font-weight="${weight}">${escapeXml(line)}</text>`;
     })
     .join("");
 

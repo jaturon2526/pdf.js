@@ -79,9 +79,8 @@ function renderStampToPngBlob({
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
 
-  const mainFont =
-    '700 30px "Sarabun", "Noto Sans Thai", system-ui, sans-serif';
-  const subFont = '500 17px "Sarabun", "Noto Sans Thai", system-ui, sans-serif';
+  const mainFont = '700 30px "Kanit", system-ui, sans-serif';
+  const subFont = '500 17px "Kanit", system-ui, sans-serif';
 
   ctx.font = mainFont;
   const mainWidth = ctx.measureText(mainText).width;
