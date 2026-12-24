@@ -81,6 +81,8 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:8080/healthz | grep -q "ok"
+          curl -fsSI http://127.0.0.1:8080/ | grep -iq "location: .*/web/viewer.html?noDefaultFile=1"
+          curl -fsSI "http://127.0.0.1:8080/?theme=dark" | grep -iq "location: .*/web/viewer.html?theme=dark"
           curl -fsS http://127.0.0.1:8080/web/viewer.html | grep -q "viewer.mjs"
           curl -fsSI http://127.0.0.1:8080/build/pdf.mjs | grep -iq "text/javascript"
           curl -fsS http://127.0.0.1:8080/examples/custom-host-demo/index.html | grep -q "PDFViewerClient"

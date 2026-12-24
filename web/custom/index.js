@@ -344,9 +344,20 @@ function initCustomViewer(app) {
     if (initialConfig.watermark) {
       watermark.setWatermark(initialConfig.watermark);
     }
+    if (initialConfig.noDefaultFile && !app.pdfDocument) {
+      toolbar.showEmptyState({
+        onOpenFile: () => {
+          document.getElementById("fileInput")?.click();
+        },
+        onOpenTools: () => {
+          toolsDrawer.toggle(true);
+        },
+      });
+    }
 
     // Forward key PDF.js viewer events to Host App.
     app.eventBus.on("documentloaded", () => {
+      toolbar.hideEmptyState();
       bridge.postToHost("DOCUMENT_LOADED", {
         numPages: app.pagesCount,
         filename: app._docFilename || "",

@@ -67,6 +67,8 @@ class ToolbarController {
 
   #toastTimer = null;
 
+  #emptyStateEl = null;
+
   constructor({ onSaveClick } = {}) {
     this.#onSaveClick = onSaveClick;
     this.#injectCustomSaveButton();
@@ -142,6 +144,62 @@ class ToolbarController {
     this.#toastTimer = setTimeout(() => {
       this.#toastEl?.classList.remove("is-visible");
     }, 2800);
+  }
+
+  showEmptyState({ onOpenFile, onOpenTools } = {}) {
+    if (this.#emptyStateEl) {
+      this.#emptyStateEl.hidden = false;
+      return;
+    }
+    const container =
+      document.getElementById("viewerContainer") || document.body;
+
+    const overlay = document.createElement("div");
+    overlay.id = "customEmptyState";
+    overlay.className = "custom-empty-state";
+
+    const card = document.createElement("div");
+    card.className = "custom-empty-card";
+
+    const title = document.createElement("h2");
+    title.className = "custom-empty-title";
+    title.textContent = "เปิดไฟล์ PDF เพื่อเริ่มต้นใช้งาน";
+
+    const desc = document.createElement("p");
+    desc.className = "custom-empty-desc";
+    desc.textContent =
+      "คลิกปุ่มด้านล่างเพื่อเลือกไฟล์จากเครื่อง หรือลากไฟล์ .pdf มาวางบนหน้านี้ได้ทันที (ทำงานบนเบราว์เซอร์ 100%)";
+
+    const actions = document.createElement("div");
+    actions.className = "custom-empty-actions";
+
+    const openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.className = "custom-action-btn is-primary custom-empty-btn";
+    openBtn.textContent = "เลือกไฟล์ PDF จากเครื่อง";
+    openBtn.addEventListener("click", () => {
+      onOpenFile?.();
+    });
+
+    const toolsBtn = document.createElement("button");
+    toolsBtn.type = "button";
+    toolsBtn.className = "custom-action-btn custom-empty-btn";
+    toolsBtn.textContent = "แปลงรูปเป็น PDF / เครื่องมือเสริม";
+    toolsBtn.addEventListener("click", () => {
+      onOpenTools?.();
+    });
+
+    actions.append(openBtn, toolsBtn);
+    card.append(title, desc, actions);
+    overlay.append(card);
+    container.append(overlay);
+    this.#emptyStateEl = overlay;
+  }
+
+  hideEmptyState() {
+    if (this.#emptyStateEl) {
+      this.#emptyStateEl.hidden = true;
+    }
   }
 
   #setBrandTitle(title) {

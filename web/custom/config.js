@@ -84,6 +84,8 @@ function getInitialCustomConfig() {
     accentColor: params.get("accent") || DEFAULT_CUSTOM_CONFIG.accentColor,
     brandTitle: params.get("brand") || DEFAULT_CUSTOM_CONFIG.brandTitle,
     saveMode: params.get("saveMode") || DEFAULT_CUSTOM_CONFIG.saveMode,
+    noDefaultFile:
+      parseBoolParam(params, "noDefaultFile", false) && !params.has("file"),
     parentOrigin:
       params.get("parentOrigin") || DEFAULT_CUSTOM_CONFIG.parentOrigin,
     permissions: {
