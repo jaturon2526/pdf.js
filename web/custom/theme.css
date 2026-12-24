@@ -192,18 +192,7 @@ textarea,
 }
 
 .toolbarButton.custom-save-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: auto;
-  height: 28px;
-  padding: 0 10px;
-  margin-inline: 4px;
-  border-radius: 6px;
-  background-color: var(--custom-accent-color);
-  color: #fff;
-  font-size: 12.5px;
-  font-weight: 500;
+  position: relative;
   cursor: pointer;
 }
 
@@ -211,27 +200,34 @@ textarea,
   display: none;
 }
 
-.toolbarButton.custom-save-button:hover,
-.toolbarButton.custom-save-button:focus-visible {
-  background-color: color-mix(in srgb, var(--custom-accent-color) 86%, #000);
-  color: #fff;
+.toolbarButton.custom-save-button svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  opacity: var(--toolbar-icon-opacity);
 }
 
-.toolbarButton.custom-save-button.is-dirty {
-  box-shadow: 0 0 0 2px
-    color-mix(in srgb, var(--custom-accent-color) 45%, transparent);
+.toolbarButton.custom-save-button:hover svg,
+.toolbarButton.custom-save-button:focus-visible svg {
+  opacity: 1;
+}
+
+.toolbarButton.custom-save-button.is-dirty::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--custom-accent-color);
 }
 
 .toolbarButton.custom-save-button.is-saving {
-  opacity: 0.7;
+  opacity: 0.6;
   cursor: wait;
 }
 
 @media all and (width <= 720px) {
-  .custom-save-button-label {
-    display: none;
-  }
-
   .custom-brand-badge {
     max-width: 110px;
     font-size: 12px;
@@ -362,19 +358,6 @@ textarea,
 .toolbarButton.custom-open-button,
 .toolbarButton.custom-close-button,
 .toolbarButton.custom-tools-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  width: auto;
-  height: 28px;
-  padding: 0 9px;
-  margin-inline: 2px;
-  border-radius: 6px;
-  border: 1px solid var(--field-border-color);
-  background-color: var(--field-bg-color);
-  color: var(--main-color);
-  font-size: 12.5px;
-  font-weight: 500;
   cursor: pointer;
 }
 
@@ -384,28 +367,37 @@ textarea,
   display: none;
 }
 
-.toolbarButton.custom-open-button:hover,
-.toolbarButton.custom-tools-button:hover,
-.toolbarButton.custom-tools-button.toggled {
-  border-color: var(--custom-accent-color);
-  color: var(--custom-accent-color);
+.toolbarButton.custom-open-button svg,
+.toolbarButton.custom-close-button svg,
+.toolbarButton.custom-tools-button svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  opacity: var(--toolbar-icon-opacity);
+}
+
+.toolbarButton.custom-open-button:hover svg,
+.toolbarButton.custom-open-button:focus-visible svg,
+.toolbarButton.custom-close-button:hover svg,
+.toolbarButton.custom-close-button:focus-visible svg,
+.toolbarButton.custom-tools-button:hover svg,
+.toolbarButton.custom-tools-button:focus-visible svg,
+.toolbarButton.custom-tools-button.toggled svg {
+  opacity: 1;
 }
 
 .toolbarButton.custom-close-button:hover {
-  border-color: #dc2626;
-  color: #dc2626;
+  color: #ef4444;
 }
 
 .toolbarButton.custom-close-button[hidden] {
   display: none;
 }
 
-@media all and (width <= 720px) {
-  .custom-open-button-label,
-  .custom-close-button-label,
-  .custom-tools-button-label {
-    display: none;
-  }
+.custom-open-button-label,
+.custom-close-button-label,
+.custom-tools-button-label,
+.custom-save-button-label {
+  display: none;
 }
 
 /* Unified Tools Drawer */
