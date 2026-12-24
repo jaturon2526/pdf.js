@@ -85,6 +85,10 @@ class PDFViewerClient {
     return this.send("LOAD_PDF", { url, ...options });
   }
 
+  closeDocument(options = {}) {
+    return this.send("CLOSE_DOCUMENT", options);
+  }
+
   async loadFile(file, options = {}) {
     const buffer = await file.arrayBuffer();
     return this.send(

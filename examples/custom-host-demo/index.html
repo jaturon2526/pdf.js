@@ -367,12 +367,15 @@ limitations under the License.
 
       document.getElementById("fileInput").addEventListener("change", async evt => {
         const file = evt.target.files?.[0];
-        evt.target.value = "";
         if (!file) {
           return;
         }
         setStatus(`กำลังเปิดไฟล์ "${file.name}"...`);
-        await client.loadFile(file);
+        try {
+          await client.loadFile(file);
+        } finally {
+          evt.target.value = "";
+        }
       });
 
       document.getElementById("loadSampleBtn").addEventListener("click", async () => {

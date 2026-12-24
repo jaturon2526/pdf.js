@@ -62,7 +62,7 @@ function initCustomViewer(app) {
 
   app.initializedPromise.then(() => {
     let bridge = null;
-    let isOpeningFile = false;
+    let openSeq = 0;
 
     const customFileInput = document.createElement("input");
     customFileInput.id = "customFileInput";
@@ -71,59 +71,119 @@ function initCustomViewer(app) {
     customFileInput.className = "custom-hidden-file-input";
     document.body.append(customFileInput);
 
-    function triggerLocalFilePicker() {
-      if (!permissions.state.allowOpenFile) {
-        toolbar.showToast("เอกสารนี้ไม่อนุญาตให้เปิดไฟล์ใหม่", "warning");
-        return;
-      }
-      customFileInput.value = "";
-      customFileInput.click();
-    }
-
     const toolbar = new ToolbarController({
       onSaveClick: async () => {
         await handleSaveRequest();
       },
-      onOpenFileClick: () => {
-        triggerLocalFilePicker();
+      onCloseFileClick: async () => {
+        await closeCurrentDocument({ showEmpty: true });
       },
     });
 
-    async function openLocalPdfFile(file) {
-      if (!file || isOpeningFile) {
+    async function closeCurrentDocument({ showEmpty = true } = {}) {
+      if (app.pdfLoadingTask || app.pdfDocument) {
+        try {
+          await Promise.race([
+            app.close(),
+            new Promise(resolve => {
+              setTimeout(resolve, 2500);
+            }),
+          ]);
+        } catch (err) {
+          console.warn("CustomViewer: close() warning:", err);
+        }
+        // Ensure clean state even if worker destroy timed out on Safari.
+        if (app.pdfDocument) {
+          app.pdfDocument = null;
+          app.pdfThumbnailViewer?.setDocument(null);
+          app.pdfViewer?.setDocument(null);
+          app.toolbar?.reset();
+        }
+        app.pdfLoadingTask = null;
+      }
+
+      annotations.markSaved();
+      toolbar.setDirtyState(false);
+      toolbar.setDocumentOpenState(false);
+
+      const progressFill = document.querySelector(
+        "#customReadingProgress .custom-reading-progress-fill"
+      );
+      if (progressFill) {
+        progressFill.style.width = "0";
+      }
+
+      if (showEmpty) {
+        toolbar.showEmptyState({
+          onOpenTools: () => {
+            toolsDrawer.toggle(true);
+          },
+        });
+        toolbar.showToast("ปิดเอกสารเรียบร้อยแล้ว", "info");
+      }
+      bridge?.postToHost("DOCUMENT_CLOSED", {});
+    }
+
+    async function openLocalPdfFile(file, inputEl = null) {
+      if (!file) {
         return;
       }
       const isPdf =
         file.type === "application/pdf" ||
         file.name?.toLowerCase().endsWith(".pdf");
       if (!isPdf) {
+        if (inputEl) {
+          inputEl.value = "";
+        }
         toolbar.showToast("กรุณาเลือกไฟล์ PDF (.pdf) เท่านั้น", "warning");
         return;
       }
-      isOpeningFile = true;
+
+      const seq = ++openSeq;
       const filename = file.name || "document.pdf";
+      toolbar.showToast(`กำลังเปิด "${filename}"...`, "info");
+
       try {
+        // Read bytes BEFORE resetting input.value (Safari can invalidate File
+        // when input.value is cleared early).
         const buffer = await file.arrayBuffer();
+        if (inputEl) {
+          inputEl.value = "";
+        }
+        if (seq !== openSeq) {
+          return;
+        }
         const bytes = new Uint8Array(buffer);
+
+        await closeCurrentDocument({ showEmpty: false });
+        if (seq !== openSeq) {
+          return;
+        }
+
         await app.open({
           data: bytes,
           filename,
         });
         app.setTitleUsingUrl(filename);
         toolbar.hideEmptyState();
+        toolbar.setDocumentOpenState(true);
       } catch (err) {
         console.error("CustomViewer: Failed to open local file:", err);
-        toolbar.showToast(`ไม่สามารถเปิดไฟล์ "${filename}" ได้`, "error");
+        toolbar.showToast(
+          `ไม่สามารถเปิดไฟล์ "${filename}" ได้: ${err?.message || "ข้อผิดพลาด"}`,
+          "error"
+        );
       } finally {
-        isOpeningFile = false;
+        if (inputEl) {
+          inputEl.value = "";
+        }
       }
     }
 
     customFileInput.addEventListener("change", async evt => {
       const file = evt.target.files?.[0];
-      evt.target.value = "";
       if (file) {
-        await openLocalPdfFile(file);
+        await openLocalPdfFile(file, evt.target);
       }
     });
 
@@ -141,8 +201,7 @@ function initCustomViewer(app) {
           return;
         }
         evt.stopImmediatePropagation();
-        target.value = "";
-        await openLocalPdfFile(file);
+        await openLocalPdfFile(file, target);
       },
       true
     );
@@ -330,6 +389,7 @@ function initCustomViewer(app) {
           if (payload.data) {
             const bytes = new Uint8Array(payload.data);
             const filename = payload.filename || "document.pdf";
+            await closeCurrentDocument({ showEmpty: false });
             await app.open({
               data: bytes,
               filename,
@@ -337,6 +397,7 @@ function initCustomViewer(app) {
             });
             app.setTitleUsingUrl(filename);
           } else if (payload.url) {
+            await closeCurrentDocument({ showEmpty: false });
             await app.open({
               url: payload.url,
               httpHeaders: payload.httpHeaders,
@@ -347,6 +408,12 @@ function initCustomViewer(app) {
             throw new Error("LOAD_PDF requires url or data");
           }
           return { loaded: true };
+        },
+        CLOSE_DOCUMENT: async payload => {
+          await closeCurrentDocument({
+            showEmpty: payload?.showEmpty !== false,
+          });
+          return { closed: true };
         },
         SET_PERMISSIONS: payload => {
           permissions.apply(payload);
@@ -460,9 +527,6 @@ function initCustomViewer(app) {
     }
     if (initialConfig.noDefaultFile && !app.pdfDocument) {
       toolbar.showEmptyState({
-        onOpenFile: () => {
-          triggerLocalFilePicker();
-        },
         onOpenTools: () => {
           toolsDrawer.toggle(true);
         },
@@ -472,6 +536,7 @@ function initCustomViewer(app) {
     // Forward key PDF.js viewer events to Host App.
     app.eventBus.on("documentloaded", () => {
       toolbar.hideEmptyState();
+      toolbar.setDocumentOpenState(true);
       bridge.postToHost("DOCUMENT_LOADED", {
         numPages: app.pagesCount,
         filename: app._docFilename || "",
@@ -511,6 +576,7 @@ function initCustomViewer(app) {
       exportFlattenedPdf: opts =>
         exportFlattenedPdf(app, { watermark: watermark.options, ...opts }),
       extractText: opts => extractDocumentText(app, opts),
+      closeDocument: opts => closeCurrentDocument(opts),
       saveDocument: opts => handleSaveRequest(opts),
     };
 

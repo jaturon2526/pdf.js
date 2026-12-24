@@ -196,6 +196,7 @@ class PermissionsController {
     toggleElement("secondaryPrint", this.#state.allowPrint);
     toggleElement("secondaryOpenFile", this.#state.allowOpenFile);
     toggleElement("customOpenFileButton", this.#state.allowOpenFile);
+    toggleElement("customFileInput", this.#state.allowOpenFile);
   }
 }
 

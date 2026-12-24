@@ -197,19 +197,27 @@ limitations under the License.
         withSyncLock(() => left.setZoom(presetValue || String(scale)));
       });
 
-      document.getElementById("leftFile").addEventListener("change", evt => {
+      document.getElementById("leftFile").addEventListener("change", async evt => {
         const file = evt.target.files?.[0];
-        evt.target.value = "";
-        if (file) {
-          left.loadFile(file);
+        if (!file) {
+          return;
+        }
+        try {
+          await left.loadFile(file);
+        } finally {
+          evt.target.value = "";
         }
       });
 
-      document.getElementById("rightFile").addEventListener("change", evt => {
+      document.getElementById("rightFile").addEventListener("change", async evt => {
         const file = evt.target.files?.[0];
-        evt.target.value = "";
-        if (file) {
-          right.loadFile(file);
+        if (!file) {
+          return;
+        }
+        try {
+          await right.loadFile(file);
+        } finally {
+          evt.target.value = "";
         }
       });
     </script>
