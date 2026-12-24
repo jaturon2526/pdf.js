@@ -367,6 +367,7 @@ limitations under the License.
 
       document.getElementById("fileInput").addEventListener("change", async evt => {
         const file = evt.target.files?.[0];
+        evt.target.value = "";
         if (!file) {
           return;
         }

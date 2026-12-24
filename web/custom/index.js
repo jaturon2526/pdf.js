@@ -62,12 +62,130 @@ function initCustomViewer(app) {
 
   app.initializedPromise.then(() => {
     let bridge = null;
+    let isOpeningFile = false;
+
+    const customFileInput = document.createElement("input");
+    customFileInput.id = "customFileInput";
+    customFileInput.type = "file";
+    customFileInput.accept = ".pdf,application/pdf";
+    customFileInput.className = "custom-hidden-file-input";
+    document.body.append(customFileInput);
+
+    function triggerLocalFilePicker() {
+      if (!permissions.state.allowOpenFile) {
+        toolbar.showToast("เอกสารนี้ไม่อนุญาตให้เปิดไฟล์ใหม่", "warning");
+        return;
+      }
+      customFileInput.value = "";
+      customFileInput.click();
+    }
 
     const toolbar = new ToolbarController({
       onSaveClick: async () => {
         await handleSaveRequest();
       },
+      onOpenFileClick: () => {
+        triggerLocalFilePicker();
+      },
     });
+
+    async function openLocalPdfFile(file) {
+      if (!file || isOpeningFile) {
+        return;
+      }
+      const isPdf =
+        file.type === "application/pdf" ||
+        file.name?.toLowerCase().endsWith(".pdf");
+      if (!isPdf) {
+        toolbar.showToast("กรุณาเลือกไฟล์ PDF (.pdf) เท่านั้น", "warning");
+        return;
+      }
+      isOpeningFile = true;
+      const filename = file.name || "document.pdf";
+      try {
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        await app.open({
+          data: bytes,
+          filename,
+        });
+        app.setTitleUsingUrl(filename);
+        toolbar.hideEmptyState();
+      } catch (err) {
+        console.error("CustomViewer: Failed to open local file:", err);
+        toolbar.showToast(`ไม่สามารถเปิดไฟล์ "${filename}" ได้`, "error");
+      } finally {
+        isOpeningFile = false;
+      }
+    }
+
+    customFileInput.addEventListener("change", async evt => {
+      const file = evt.target.files?.[0];
+      evt.target.value = "";
+      if (file) {
+        await openLocalPdfFile(file);
+      }
+    });
+
+    // Also intercept built-in #fileInput and Safari drag-and-drop so opening
+    // consecutive files (or re-opening the same file) works reliably.
+    document.addEventListener(
+      "change",
+      async evt => {
+        const target = evt.target;
+        if (target?.id !== "fileInput") {
+          return;
+        }
+        const file = target.files?.[0];
+        if (!file) {
+          return;
+        }
+        evt.stopImmediatePropagation();
+        target.value = "";
+        await openLocalPdfFile(file);
+      },
+      true
+    );
+
+    const mainContainer = document.getElementById("mainContainer");
+    if (mainContainer) {
+      mainContainer.addEventListener(
+        "dragover",
+        evt => {
+          if (!permissions.state.allowOpenFile) {
+            return;
+          }
+          if (evt.dataTransfer?.types?.includes("Files")) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            evt.dataTransfer.dropEffect = "copy";
+          }
+        },
+        true
+      );
+      mainContainer.addEventListener(
+        "drop",
+        async evt => {
+          if (!permissions.state.allowOpenFile) {
+            return;
+          }
+          const file = evt.dataTransfer?.files?.[0];
+          if (!file) {
+            return;
+          }
+          const isPdf =
+            file.type === "application/pdf" ||
+            file.name?.toLowerCase().endsWith(".pdf");
+          if (!isPdf) {
+            return;
+          }
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          await openLocalPdfFile(file);
+        },
+        true
+      );
+    }
 
     const permissions = new PermissionsController(app, {
       onBlocked: action => {
@@ -210,18 +328,14 @@ function initCustomViewer(app) {
             throw new Error("LOAD_PDF requires url or data");
           }
           if (payload.data) {
-            const bytes =
-              payload.data instanceof Uint8Array
-                ? payload.data
-                : new Uint8Array(payload.data);
+            const bytes = new Uint8Array(payload.data);
+            const filename = payload.filename || "document.pdf";
             await app.open({
               data: bytes,
-              url: payload.filename || "document.pdf",
+              filename,
               password: payload.password,
             });
-            if (payload.filename) {
-              app.setTitleUsingUrl(payload.filename);
-            }
+            app.setTitleUsingUrl(filename);
           } else if (payload.url) {
             await app.open({
               url: payload.url,
@@ -347,7 +461,7 @@ function initCustomViewer(app) {
     if (initialConfig.noDefaultFile && !app.pdfDocument) {
       toolbar.showEmptyState({
         onOpenFile: () => {
-          document.getElementById("fileInput")?.click();
+          triggerLocalFilePicker();
         },
         onOpenTools: () => {
           toolsDrawer.toggle(true);

@@ -16,7 +16,7 @@
 const TOOLBAR_ELEMENT_MAP = Object.freeze({
   sidebar: ["viewsManagerToggleButton"],
   find: ["viewFindButton"],
-  openFile: ["secondaryOpenFile"],
+  openFile: ["customOpenFileButton", "secondaryOpenFile"],
   download: ["downloadButton", "secondaryDownload"],
   print: ["printButton", "secondaryPrint"],
   presentationMode: ["presentationMode"],
@@ -28,6 +28,28 @@ const TOOLBAR_ELEMENT_MAP = Object.freeze({
   editorInk: ["editorInkButton"],
   editorStamp: ["editorStampButton"],
 });
+
+function createOpenSvgIcon() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+
+  const path = document.createElementNS(svgNS, "path");
+  path.setAttribute(
+    "d",
+    "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
+  );
+  svg.append(path);
+  return svg;
+}
 
 function createSaveSvgIcon() {
   const svgNS = "http://www.w3.org/2000/svg";
@@ -59,6 +81,8 @@ function createSaveSvgIcon() {
 class ToolbarController {
   #onSaveClick = null;
 
+  #onOpenFileClick = null;
+
   #saveButton = null;
 
   #brandBadge = null;
@@ -69,8 +93,10 @@ class ToolbarController {
 
   #emptyStateEl = null;
 
-  constructor({ onSaveClick } = {}) {
+  constructor({ onSaveClick, onOpenFileClick } = {}) {
     this.#onSaveClick = onSaveClick;
+    this.#onOpenFileClick = onOpenFileClick;
+    this.#injectCustomOpenButton();
     this.#injectCustomSaveButton();
     this.#injectToastContainer();
   }
@@ -221,6 +247,30 @@ class ToolbarController {
       leftToolbar.prepend(this.#brandBadge);
     }
     this.#brandBadge.textContent = trimmed;
+  }
+
+  #injectCustomOpenButton() {
+    const leftToolbar = document.getElementById("toolbarViewerLeft");
+    if (!leftToolbar || document.getElementById("customOpenFileButton")) {
+      return;
+    }
+
+    const button = document.createElement("button");
+    button.id = "customOpenFileButton";
+    button.type = "button";
+    button.className = "toolbarButton custom-open-button";
+    button.title = "เปิดไฟล์ PDF จากเครื่อง";
+
+    const label = document.createElement("span");
+    label.className = "custom-open-button-label";
+    label.textContent = "เปิดไฟล์";
+
+    button.append(createOpenSvgIcon(), label);
+    button.addEventListener("click", () => {
+      this.#onOpenFileClick?.();
+    });
+
+    leftToolbar.append(button);
   }
 
   #injectCustomSaveButton() {

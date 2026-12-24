@@ -199,6 +199,7 @@ limitations under the License.
 
       document.getElementById("leftFile").addEventListener("change", evt => {
         const file = evt.target.files?.[0];
+        evt.target.value = "";
         if (file) {
           left.loadFile(file);
         }
@@ -206,6 +207,7 @@ limitations under the License.
 
       document.getElementById("rightFile").addEventListener("change", evt => {
         const file = evt.target.files?.[0];
+        evt.target.value = "";
         if (file) {
           right.loadFile(file);
         }

@@ -350,7 +350,16 @@ textarea,
   transition: width 0.18s ease;
 }
 
-/* Tools drawer toggle button */
+/* Tools drawer toggle button & Open File button */
+.custom-hidden-file-input {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.toolbarButton.custom-open-button,
 .toolbarButton.custom-tools-button {
   display: inline-flex;
   align-items: center;
@@ -368,10 +377,12 @@ textarea,
   cursor: pointer;
 }
 
+.toolbarButton.custom-open-button::before,
 .toolbarButton.custom-tools-button::before {
   display: none;
 }
 
+.toolbarButton.custom-open-button:hover,
 .toolbarButton.custom-tools-button:hover,
 .toolbarButton.custom-tools-button.toggled {
   border-color: var(--custom-accent-color);
@@ -379,6 +390,7 @@ textarea,
 }
 
 @media all and (width <= 720px) {
+  .custom-open-button-label,
   .custom-tools-button-label {
     display: none;
   }

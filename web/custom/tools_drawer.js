@@ -692,7 +692,7 @@ class ToolsDrawerController {
           "info"
         );
         const bytes = await buildPdfFromImageFiles(files);
-        await this.#app.open({ data: bytes, url: "images-to-pdf.pdf" });
+        await this.#app.open({ data: bytes, filename: "images-to-pdf.pdf" });
         this.#app.setTitleUsingUrl("images-to-pdf.pdf");
         this.#toolbar.showToast(
           `สร้าง PDF จากรูปภาพ ${files.length} หน้าสำเร็จ!`,
