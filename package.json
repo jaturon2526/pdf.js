@@ -38,7 +38,7 @@
     "istanbul-reports": "^3.2.0",
     "jasmine": "^7.1.0",
     "jsdoc": "^4.0.5",
-    "marked": "^18.4.2",
+    "marked": "^18.4.4",
     "ordered-read-streams": "^2.0.0",
     "postcss": "^8.5.35",
     "postcss-discard-comments": "^9.0.8",
